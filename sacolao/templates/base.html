@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sacolão</title>
+<style>
+  :root { --verde:#2e7d32; --verde-claro:#e8f5e9; --borda:#d9e2da; --texto:#1f2a21; --fundo:#f4f7f4; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background:var(--fundo); color:var(--texto); }
+  .wrap { max-width:1000px; margin:0 auto; padding:0 16px; }
+  header { background:var(--verde); color:#fff; padding:16px 0 12px; }
+  header h1 { margin:0 0 10px; font-size:1.6rem; }
+  nav a { color:#e8f5e9; text-decoration:none; padding:6px 14px; border-radius:999px;
+          margin-right:6px; display:inline-block; }
+  nav a:hover { background:rgba(255,255,255,.18); }
+  nav a.ativo { background:#fff; color:var(--verde); font-weight:600; }
+  main { background:#fff; border:1px solid var(--borda); border-radius:12px;
+         padding:20px 24px; margin:20px 0; box-shadow:0 1px 3px rgba(0,0,0,.06); }
+  h2 { margin-top:0; color:var(--verde); }
+  table { border-collapse:collapse; width:100%; margin:14px 0; font-size:.95rem; }
+  th, td { padding:8px 10px; border-bottom:1px solid var(--borda); text-align:left; }
+  th { background:var(--verde-claro); color:var(--verde); }
+  tr:nth-child(even) td { background:#fafcfa; }
+  tr:hover td { background:var(--verde-claro); }
+  form.f { display:grid; grid-template-columns:170px 1fr; gap:10px 12px;
+           max-width:620px; margin-bottom:24px; align-items:center; }
+  input, select { padding:7px 9px; border:1px solid #b9c7bb; border-radius:6px; font:inherit; max-width:100%; }
+  button { background:var(--verde); color:#fff; border:0; border-radius:6px;
+           padding:9px 18px; font:inherit; cursor:pointer; }
+  button:hover { background:#256628; }
+  .msg { background:#fff8e1; border:1px solid #ffe08a; border-radius:8px;
+         padding:8px 12px; margin-top:16px; }
+  @media (max-width:640px) { form.f { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>🥬 Sacolão</h1>
+    <nav>
+      <a href="{{ url_for('index') }}" class="{{ 'ativo' if request.path == '/' }}">Início</a>
+      <a href="{{ url_for('produtos') }}" class="{{ 'ativo' if request.path.startswith('/produtos') }}">Produtos</a>
+      <a href="{{ url_for('lotes') }}" class="{{ 'ativo' if request.path.startswith('/lotes') }}">Lotes</a>
+      <a href="{{ url_for('fornecedores') }}" class="{{ 'ativo' if request.path.startswith('/fornecedores') }}">Fornecedores</a>
+      <a href="{{ url_for('clientes') }}" class="{{ 'ativo' if request.path.startswith('/clientes') }}">Clientes</a>
+      <a href="{{ url_for('compras') }}" class="{{ 'ativo' if request.path.startswith('/compras') }}">Compras</a>
+      <a href="{{ url_for('consultas') }}" class="{{ 'ativo' if request.path.startswith('/consultas') }}">Consultas</a>
+    </nav>
+  </div>
+</header>
+<div class="wrap">
+  {% for m in get_flashed_messages() %}<div class="msg">{{ m }}</div>{% endfor %}
+  <main>
+  {% block conteudo %}{% endblock %}
+  </main>
+</div>
+</body>
+</html>

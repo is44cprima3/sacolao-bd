@@ -1,0 +1,12 @@
+{% macro tabela(linhas) %}
+  {% if linhas %}
+  <table>
+    <tr>{% for coluna in linhas[0].keys() %}<th>{{ coluna }}</th>{% endfor %}</tr>
+    {% for linha in linhas %}
+    <tr>{% for valor in linha.values() %}<td>{{ valor if valor is not none else '' }}</td>{% endfor %}</tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p>Nenhum resultado.</p>
+  {% endif %}
+{% endmacro %}

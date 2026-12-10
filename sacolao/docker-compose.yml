@@ -1,0 +1,28 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: sacolao
+      POSTGRES_USER: sacolao
+      POSTGRES_PASSWORD: sacolao
+    volumes:
+      # Os scripts abaixo rodam sozinhos na primeira vez que o banco é criado
+      - ./banco/sacolao_criar.sql:/docker-entrypoint-initdb.d/01_criar.sql:ro
+      - ./banco/sacolao_povoar.sql:/docker-entrypoint-initdb.d/02_povoar.sql:ro
+      - pgdata:/var/lib/postgresql/data
+
+  web:
+    build: .
+    ports:
+      - "5000:5000"
+    environment:
+      PGHOST: db
+      PGUSER: sacolao
+      PGPASSWORD: sacolao
+      PGDATABASE: sacolao
+    depends_on:
+      - db
+    restart: on-failure
+
+volumes:
+  pgdata:

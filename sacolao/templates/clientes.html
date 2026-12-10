@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% from "_macros.html" import tabela %}
+{% block conteudo %}
+<h2>Clientes</h2>
+<form method="post" class="f">
+  <label>CPF</label><input name="cpf" required maxlength="14" placeholder="somente números">
+  <label>Nome</label><input name="nome" required>
+  <label>Telefone</label><input name="telefone">
+  <span></span><button>Cadastrar cliente</button>
+</form>
+{{ tabela(linhas) }}
+{% endblock %}

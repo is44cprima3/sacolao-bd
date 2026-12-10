@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "_macros.html" import tabela %}
+{% block conteudo %}
+<h2>Lotes</h2>
+<form method="post" class="f">
+  <label>Produto</label>
+  <select name="cod_produto">{% for p in produtos %}<option value="{{ p.codigo }}">{{ p.nome }}{% if p.variedade %} ({{ p.variedade }}){% endif %}</option>{% endfor %}</select>
+  <label>Fornecedor</label>
+  <select name="cnpj_fornecedor">{% for f in fornecedores %}<option value="{{ f.cnpj }}">{{ f.nome }}</option>{% endfor %}</select>
+  <label>Data de chegada</label><input name="data_chegada" type="date" required>
+  <label>Quantidade recebida</label><input name="qtd_recebida" type="number" step="0.01" min="0.01" required>
+  <label>Data de validade</label><input name="data_validade" type="date" required>
+  <span></span><button>Registrar lote</button>
+</form>
+{{ tabela(linhas) }}
+{% endblock %}

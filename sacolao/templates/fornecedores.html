@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% from "_macros.html" import tabela %}
+{% block conteudo %}
+<h2>Fornecedores</h2>
+<form method="post" class="f">
+  <label>CNPJ</label><input name="cnpj" required maxlength="18" placeholder="somente números">
+  <label>Nome</label><input name="nome" required>
+  <label>Telefone</label><input name="telefone">
+  <label>Cidade</label><input name="cidade">
+  <span></span><button>Cadastrar fornecedor</button>
+</form>
+{{ tabela(linhas) }}
+{% endblock %}

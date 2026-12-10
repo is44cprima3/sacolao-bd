@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "_macros.html" import tabela %}
+{% block conteudo %}
+<h2>Consultas</h2>
+<p>
+  {% for chave, item in consultas.items() %}
+    <a href="{{ url_for('consultas', q=chave) }}">{% if chave == q %}<b>{{ chave }}. {{ item[0] }}</b>{% else %}{{ chave }}. {{ item[0] }}{% endif %}</a><br>
+  {% endfor %}
+</p>
+<h3>{{ titulo }}</h3>
+{% if tipo == 'cliente' %}
+<form method="get">
+  <input type="hidden" name="q" value="{{ q }}">
+  <select name="cpf">{% for c in clientes %}<option value="{{ c.cpf }}" {% if c.cpf == cpf %}selected{% endif %}>{{ c.nome }}</option>{% endfor %}</select>
+  <button>Buscar</button>
+</form>
+{% elif tipo == 'busca' %}
+<form method="get">
+  <input type="hidden" name="q" value="{{ q }}">
+  <input name="busca" value="{{ busca }}" placeholder="ex.: aipim" required>
+  <button>Buscar</button>
+</form>
+{% endif %}
+{% if linhas is not none %}{{ tabela(linhas) }}{% endif %}
+{% endblock %}
