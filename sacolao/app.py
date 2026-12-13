@@ -5,6 +5,7 @@ driver de conexão com o PostgreSQL (sem ORM).
 """
 import os
 import re
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
 import psycopg2
@@ -41,6 +42,22 @@ def transacao(operacao):
             return operacao(cur)
     finally:
         conn.close()
+
+
+def fmt(valor):
+    """Mostra números e datas no formato brasileiro (6,90 e 25/12/2026)."""
+    if valor is None:
+        return ""
+    if isinstance(valor, Decimal):
+        return f"{valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    if isinstance(valor, datetime):
+        return valor.strftime("%d/%m/%Y %H:%M")
+    if isinstance(valor, date):
+        return valor.strftime("%d/%m/%Y")
+    return valor
+
+
+app.jinja_env.filters["fmt"] = fmt
 
 
 def so_digitos(texto):
@@ -100,7 +117,7 @@ SELECT v.codigo,
        to_char(v.data_hora, 'DD/MM/YYYY HH24:MI') AS data_hora,
        v.forma_pagamento,
        COALESCE(c.nome, '(sem cadastro)') AS cliente,
-       SUM(i.quantidade * i.preco_unitario) AS valor_total
+       ROUND(SUM(i.quantidade * i.preco_unitario), 2) AS valor_total
 FROM compra v
 LEFT JOIN cliente c ON c.cpf = v.cpf_cliente
 JOIN item_compra i   ON i.cod_compra = v.codigo
@@ -175,20 +192,22 @@ CONSULTAS = {
         ORDER BY p.nome""", None),
     "5": ("Faturamento por produto", """
         SELECT p.nome, p.variedade,
-               SUM(i.quantidade * i.preco_unitario) AS faturamento
+               ROUND(SUM(i.quantidade * i.preco_unitario), 2) AS faturamento
         FROM item_compra i
         JOIN produto p ON p.codigo = i.cod_produto
         GROUP BY p.codigo, p.nome, p.variedade
         ORDER BY faturamento DESC""", None),
-    "6": ("Compras de um cliente", """
-        SELECT v.codigo, to_char(v.data_hora, 'DD/MM/YYYY HH24:MI') AS data_hora,
-               v.forma_pagamento,
-               SUM(i.quantidade * i.preco_unitario) AS valor_total
-        FROM compra v
-        JOIN item_compra i ON i.cod_compra = v.codigo
-        WHERE v.cpf_cliente = %s
-        GROUP BY v.codigo, v.data_hora, v.forma_pagamento
-        ORDER BY v.data_hora""", "cliente"),
+    "6": ("O que um cliente comprou (itens de cada compra)", """
+        SELECT c.codigo AS compra,
+               to_char(c.data_hora, 'DD/MM/YYYY HH24:MI') AS data_hora,
+               p.nome AS produto, p.variedade, i.quantidade,
+               p.unidade_venda AS unidade, i.preco_unitario,
+               ROUND(i.quantidade * i.preco_unitario, 2) AS subtotal
+        FROM compra c
+        JOIN item_compra i ON i.cod_compra = c.codigo
+        JOIN produto p     ON p.codigo = i.cod_produto
+        WHERE c.cpf_cliente = %s
+        ORDER BY c.data_hora, c.codigo, p.nome""", "cliente"),
     "7": ("Buscar produto pelo nome ou nome alternativo", """
         SELECT DISTINCT p.codigo, p.nome, p.variedade, p.preco_atual
         FROM produto p
@@ -205,6 +224,84 @@ CONSULTAS = {
         JOIN produto p     ON p.codigo = l.cod_produto
         JOIN fornecedor fo ON fo.cnpj = l.cnpj_fornecedor
         ORDER BY v.codigo, p.nome""", None),
+    "9": ("Produtos mais caros que o preço médio", """
+        SELECT nome, variedade, preco_atual
+        FROM produto
+        WHERE preco_atual > (SELECT AVG(preco_atual) FROM produto)
+        ORDER BY preco_atual DESC""", None),
+    "10": ("Compras sem cliente cadastrado", """
+        SELECT c.codigo, to_char(c.data_hora, 'DD/MM/YYYY HH24:MI') AS data_hora,
+               c.forma_pagamento,
+               ROUND(SUM(i.quantidade * i.preco_unitario), 2) AS valor_total
+        FROM compra c
+        JOIN item_compra i ON i.cod_compra = c.codigo
+        WHERE c.cpf_cliente IS NULL
+        GROUP BY c.codigo, c.data_hora, c.forma_pagamento
+        ORDER BY c.data_hora""", None),
+    "11": ("Total comprado por forma de pagamento", """
+        SELECT c.forma_pagamento,
+               COUNT(DISTINCT c.codigo) AS qtd_compras,
+               ROUND(SUM(i.quantidade * i.preco_unitario), 2) AS valor_total
+        FROM compra c
+        JOIN item_compra i ON i.cod_compra = c.codigo
+        GROUP BY c.forma_pagamento
+        ORDER BY valor_total DESC""", None),
+    "12": ("Os 5 produtos mais comprados", """
+        SELECT p.nome, p.variedade, SUM(i.quantidade) AS quantidade_comprada
+        FROM item_compra i
+        JOIN produto p ON p.codigo = i.cod_produto
+        GROUP BY p.codigo, p.nome, p.variedade
+        ORDER BY quantidade_comprada DESC
+        LIMIT 5""", None),
+    "13": ("Clientes que mais gastaram", """
+        SELECT cl.nome,
+               COUNT(DISTINCT c.codigo) AS qtd_compras,
+               ROUND(SUM(i.quantidade * i.preco_unitario), 2) AS total_gasto
+        FROM cliente cl
+        JOIN compra c      ON c.cpf_cliente = cl.cpf
+        JOIN item_compra i ON i.cod_compra = c.codigo
+        GROUP BY cl.cpf, cl.nome
+        ORDER BY total_gasto DESC""", None),
+    "14": ("Fornecedores e quantos lotes entregaram", """
+        SELECT fo.nome, fo.cidade, COUNT(l.cod_produto) AS qtd_lotes
+        FROM fornecedor fo
+        LEFT JOIN lote l ON l.cnpj_fornecedor = fo.cnpj
+        GROUP BY fo.cnpj, fo.nome, fo.cidade
+        ORDER BY qtd_lotes DESC""", None),
+    "15": ("Produtos com estoque abaixo de 30", """
+        SELECT e.codigo, e.nome, e.variedade, e.qtd_estoque
+        FROM (SELECT p.codigo, p.nome, p.variedade,
+                     COALESCE((SELECT SUM(l.qtd_recebida) FROM lote l
+                               WHERE l.cod_produto = p.codigo), 0)
+                   - COALESCE((SELECT SUM(i.quantidade) FROM item_compra i
+                               WHERE i.cod_produto = p.codigo), 0) AS qtd_estoque
+              FROM produto p) AS e
+        WHERE e.qtd_estoque < 30
+        ORDER BY e.qtd_estoque""", None),
+    "16": ("Lotes e quanto resta de um produto (digite o nome)", """
+        SELECT p.nome, p.variedade, l.data_chegada, l.data_validade, l.qtd_recebida,
+               l.qtd_recebida - COALESCE(SUM(i.quantidade), 0) AS qtd_restante,
+               fo.nome AS fornecedor
+        FROM lote l
+        JOIN produto p     ON p.codigo = l.cod_produto
+        JOIN fornecedor fo ON fo.cnpj  = l.cnpj_fornecedor
+        LEFT JOIN item_compra i ON i.cod_produto  = l.cod_produto
+                               AND i.data_chegada = l.data_chegada
+        WHERE p.nome ILIKE %s
+        GROUP BY p.nome, p.variedade, l.cod_produto, l.data_chegada,
+                 l.data_validade, l.qtd_recebida, fo.nome
+        ORDER BY l.data_chegada""", "busca"),
+    "17": ("Quem comprou um produto (digite o nome)", """
+        SELECT c.codigo AS compra,
+               to_char(c.data_hora, 'DD/MM/YYYY HH24:MI') AS data_hora,
+               COALESCE(cl.nome, '(sem cadastro)') AS cliente,
+               p.nome AS produto, p.variedade, i.quantidade, i.preco_unitario
+        FROM item_compra i
+        JOIN compra c  ON c.codigo = i.cod_compra
+        JOIN produto p ON p.codigo = i.cod_produto
+        LEFT JOIN cliente cl ON cl.cpf = c.cpf_cliente
+        WHERE p.nome ILIKE %s
+        ORDER BY c.data_hora, c.codigo""", "busca"),
 }
 
 
@@ -354,7 +451,7 @@ def consultas():
     elif tipo == "busca":
         if busca:
             padrao = f"%{busca}%"
-            linhas = consultar(sql, (padrao, padrao))
+            linhas = consultar(sql, (padrao,) * sql.count("%s"))
     else:
         linhas = consultar(sql)
     return render_template("consultas.html", consultas=CONSULTAS, q=q, titulo=titulo,
